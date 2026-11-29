@@ -390,9 +390,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold);}
           <select id="c-tipo">
             <option value="boleta">Boleta</option>
             <option value="factura">Factura</option>
+            <option value="vale">Vale</option>
           </select>
         </div>
-        <div><label>N° Factura / Boleta</label><input type="text" id="c-ndoc" placeholder="ej: 001234"></div>
+        <div><label>N° Factura / Boleta / Vale (opcional en vale)</label><input type="text" id="c-ndoc" placeholder="ej: 001234"></div>
         <div style="display:flex;align-items:flex-end;"><button class="btn" onclick="addCompra()">Registrar</button></div>
       </div>
       <div class="sync-badge" id="sync-compras"></div>
@@ -400,6 +401,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold);}
     <div class="resumen-grid">
       <div class="resumen-card"><div class="num" id="tc">$0</div><div class="lbl">Total del mes</div></div>
       <div class="resumen-card"><div class="num" id="nc">0</div><div class="lbl">Compras registradas</div></div>
+      <div class="resumen-card"><div class="num" id="tc-doc">$0</div><div class="lbl">Con boleta o factura</div></div>
+      <div class="resumen-card"><div class="num" id="tc-vale">$0</div><div class="lbl">En vales</div></div>
     </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
@@ -3109,6 +3112,9 @@ window.renderC = () => {
   const tot = compras.reduce((a,c)=>a+c.monto, 0);
   document.getElementById('tc').textContent = fmt(tot);
   document.getElementById('nc').textContent = compras.length;
+  const totVale = compras.reduce((a,c)=>a+(c.tipo==='vale'?c.monto:0), 0);
+  document.getElementById('tc-doc').textContent = fmt(tot - totVale);
+  document.getElementById('tc-vale').textContent = fmt(totVale);
   const tb = document.getElementById('tb-compras');
   if(!compras.length){
     tb.innerHTML='<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:20px;">Sin compras registradas</td></tr>';
@@ -3119,7 +3125,7 @@ window.renderC = () => {
     <td>${c.proveedor}</td>
     <td>${c.producto}</td>
     <td>${c.cantidad}</td>
-    <td><span class="tag tag-propio">${c.tipo==='factura'?'Factura':'Boleta'}</span></td>
+    <td>${c.tipo==='vale'?'<span class="tag tag-reventa">Vale</span>':c.tipo==='factura'?'<span class="tag tag-propio">Factura</span>':'<span class="tag tag-propio">Boleta</span>'}</td>
     <td>${c.ndoc}</td>
     <td><strong>${fmt(c.monto)}</strong></td>
     <td><span style="cursor:pointer;color:var(--muted);font-size:18px;" onclick="delCompra(${c.id})">×</span></td>
