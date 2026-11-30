@@ -23,7 +23,7 @@ const FORMATOS: FormatoDef[] = [
 
 const OCASIONES = [
   { titulo: 'Mesa de Navidad', src: '/pan-de-pascua/pan-de-pascua-cortado-miga-nueces-almendras.webp', alt: 'Pan de Pascua cortado: se ve la miga con nueces y almendras', texto: 'Para compartir en la cena y la sobremesa.', href: waUrl('Hola, quiero encargar Pan de Pascua para la mesa de Navidad'), cta: 'Encargar' },
-  { titulo: 'Para regalar', src: '/pan-de-pascua/pan-de-pascua-envuelto-para-regalar.webp', alt: 'Dos panes de Pascua envueltos en celofán para regalo', texto: 'Envuelto y listo para entregar.', href: waUrl('Hola, quiero encargar Pan de Pascua para regalar'), cta: 'Encargar' },
+  { titulo: 'Para regalar', src: '/pan-de-pascua/pan-de-pascua-envuelto-para-regalar.webp', alt: 'Dos panes de Pascua envueltos en celofán con moño, junto al árbol de Navidad', pos: '50% 50%', texto: 'Envuelto y listo para entregar.', href: waUrl('Hola, quiero encargar Pan de Pascua para regalar'), cta: 'Encargar' },
   { titulo: 'Empresas y equipos', src: '/pan-de-pascua/pan-de-pascua-moldes-listos-para-horno.webp', alt: 'Moldes de Pan de Pascua listos para el horno', texto: 'Pedidos de volumen: cotiza por WhatsApp.', href: waUrl(WA_EMPRESAS), cta: 'Cotizar por WhatsApp' },
 ];
 
@@ -146,7 +146,7 @@ export default function PanDePascuaCliente() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 20 }}>
               {OCASIONES.map(o => (
                 <article key={o.titulo} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <Image src={o.src} alt={o.alt} width={900} height={1117} sizes="(max-width: 700px) 100vw, 380px" style={{ width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', display: 'block' }} />
+                  <Image src={o.src} alt={o.alt} width={900} height={1117} sizes="(max-width: 700px) 100vw, 380px" style={{ width: '100%', height: 'auto', aspectRatio: '4 / 5', objectFit: 'cover', objectPosition: ('pos' in o ? o.pos : undefined), display: 'block' }} />
                   <h3 style={{ margin: 0, fontFamily: serif, fontWeight: 500, fontSize: 24, color: '#1a0f0a' }}>{o.titulo}</h3>
                   <p style={{ margin: 0, fontSize: 15, color: '#6b4a36' }}>{o.texto}</p>
                   <a href={o.href} target="_blank" rel="noopener noreferrer" style={{ color: '#7a2a1f', fontSize: 14, minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>{o.cta} →</a>
