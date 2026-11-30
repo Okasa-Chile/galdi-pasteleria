@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import GorroNavidad from '@/components/GorroNavidad';
+import { temporadaHomeVigente } from '@/lib/panDePascua';
 
 const navItems: { label: string; id?: string; href?: string }[] = [
   { label: 'Productos', id: 'productos' },
@@ -20,6 +22,9 @@ export default function Header() {
   const pathname = usePathname();
   const oscuro = scrolled || pathname !== '/';
   const [menuOpen, setMenuOpen] = useState(false);
+  // Gorro navideño temporal: parte en true para coincidir con el HTML estático y se oculta al montar si venció.
+  const [gorro, setGorro] = useState(true);
+  useEffect(() => { if (!temporadaHomeVigente()) setGorro(false); }, []);
   const [totalItemsCarrito, setTotalItemsCarrito] = useState(0);
 
   useEffect(() => {
@@ -208,21 +213,25 @@ export default function Header() {
 
           {/* Logo */}
           <a href="/#inicio" className="header-logo" style={{ lineHeight: 0 }}>
-            <Image
-              src="/images/Nuevologo.webp"
-              alt="Galdi — Pastelería Artesanal"
-              width={250}
-              height={90}
-              style={{
-                height: '52px',
-                width: 'auto',
-                maxWidth: '250px',
-                objectFit: 'contain',
-                transition: 'height var(--transition), filter var(--transition)',
-                filter: 'brightness(0) invert(1)',
-              }}
-              priority
-            />
+            {/* Contenedor del tamaño del logo renderizado: el gorro (SVG) va encima, fuera del filtro de la imagen */}
+            <span style={{ position: 'relative', display: 'inline-block', lineHeight: 0 }}>
+              <Image
+                src="/images/Nuevologo.webp"
+                alt="Galdi — Pastelería Artesanal"
+                width={250}
+                height={90}
+                style={{
+                  height: '52px',
+                  width: 'auto',
+                  maxWidth: '250px',
+                  objectFit: 'contain',
+                  transition: 'height var(--transition), filter var(--transition)',
+                  filter: 'brightness(0) invert(1)',
+                }}
+                priority
+              />
+              {gorro && <GorroNavidad />}
+            </span>
           </a>
 
           {/* Nav desktop */}
