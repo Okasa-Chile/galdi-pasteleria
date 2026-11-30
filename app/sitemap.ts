@@ -38,6 +38,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: '/coffee-break-maipu', priority: 0.8, changeFrequency: 'monthly' },
     { path: '/dia-de-la-madre', priority: 0.6, changeFrequency: 'monthly' },
     { path: '/dia-del-padre', priority: 0.6, changeFrequency: 'monthly' },
+    { path: '/pan-de-pascua-maipu', priority: 0.7, changeFrequency: 'monthly' },
   ];
 
   return rutas.map((r) => ({

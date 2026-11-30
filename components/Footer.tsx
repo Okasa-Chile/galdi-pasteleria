@@ -130,6 +130,7 @@ export default function Footer() {
               { label: 'Tortas de Novia Maipú', href: '/tortas-bodas-maipu' },
               { label: 'Día de la Madre', href: '/dia-de-la-madre' },
               { label: 'Tortas Día del Padre', href: '/dia-del-padre' },
+              { label: 'Pan de Pascua', href: '/pan-de-pascua-maipu' },
               { label: 'Arma tu Torta', href: '/arma-tu-torta' },
             ].map((link) => (
               <a key={link.href} href={link.href} style={{ fontFamily: 'var(--font-sans)', fontSize: '0.72rem', color: 'rgba(245,230,211,0.55)', textDecoration: 'none', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>
