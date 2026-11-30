@@ -210,7 +210,7 @@ export default function Hero() {
           </p>
           <div className="hero-btns">
             <a
-              href="#servicios"
+              href="#productos"
               style={{
                 background: 'rgba(196,112,79,0.7)',
                 color: 'var(--cream)',
