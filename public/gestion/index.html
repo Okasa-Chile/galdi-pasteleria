@@ -554,12 +554,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold);}
         <div class="card-title" style="margin-bottom:0;">Detalle del presupuesto</div>
         <button class="btn btn-sm" onclick="presAgregarLinea()">+ Agregar línea</button>
       </div>
-      <div id="pres-header-lineas" style="display:none;grid-template-columns:110px 1fr 80px 110px 80px 36px;gap:8px;background:var(--sand);padding:7px 11px;border-radius:6px 6px 0 0;margin-bottom:0;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;">
+      <div id="pres-header-lineas" style="display:none;grid-template-columns:110px 1fr 80px 110px 80px 86px 36px;gap:8px;background:var(--sand);padding:7px 11px;border-radius:6px 6px 0 0;margin-bottom:0;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;">
         <span>Modo</span>
         <span>Descripción / Producto</span>
         <span>Cant.</span>
         <span>Precio unit.</span>
         <span>Sub.</span>
+        <span>Opción</span>
         <span></span>
       </div>
       <div id="pres-lineas"></div>
@@ -589,10 +590,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold);}
           <span class="lbl">Descuento</span>
           <span class="val" id="pres-val-descuento" style="color:#f08070;">−$0</span>
         </div>
-        <div class="result-row highlight">
+        <div class="result-row highlight" id="pres-row-total">
           <span class="lbl">Total</span>
           <span class="val" id="pres-val-total">$0</span>
         </div>
+        <div id="pres-opciones-totales" style="display:none;"></div>
       </div>
     </div>
 
@@ -1231,6 +1233,76 @@ const lineaProds = new Map(); // lineaId → objeto prod, para cálculo de preci
 let _presDragEl = null;
 let presupuestoEditandoId = null;
 
+// ── Opciones alternativas (A/B/C/D) ─────────────────────────────────────────
+// Una línea sin opción ('' o ausente en presupuestos antiguos) es común a todas.
+// Si al menos una línea tiene opción, el presupuesto no tiene total único:
+// cada opción suma las líneas comunes + las suyas, con el mismo descuento.
+const PRES_OPCIONES = ['A', 'B', 'C', 'D'];
+window.presOpcionSelectHtml = (val = '') =>
+  '<select class="pres-opcion" onchange="presRecalcTotales()" title="Opción alternativa" style="width:100%;font-size:12px;">' +
+    '<option value="">Todas</option>' +
+    PRES_OPCIONES.map(o => '<option value="' + o + '"' + (val === o ? ' selected' : '') + '>' + o + '</option>').join('') +
+  '</select>';
+window.presOpcionDeFila = (row) => {
+  const v = row?.querySelector('.pres-opcion')?.value || '';
+  return PRES_OPCIONES.includes(v) ? v : '';
+};
+window.presCalcOpciones = (items, esPct, descValor) => {
+  const opcionDe = it => (PRES_OPCIONES.includes(it?.opcion) ? it.opcion : '');
+  const letras = PRES_OPCIONES.filter(o => (items || []).some(it => opcionDe(it) === o));
+  const comunes = (items || []).filter(it => !opcionDe(it));
+  const opciones = letras.map(letra => {
+    const its = comunes.concat((items || []).filter(it => opcionDe(it) === letra));
+    const subtotal = its.reduce((a, i) => a + (Number(i.subtotalLinea) || 0), 0);
+    let descuento = esPct ? subtotal * ((Number(descValor) || 0) / 100) : (Number(descValor) || 0);
+    descuento = Math.min(Math.max(descuento, 0), subtotal);
+    const total = subtotal - descuento;
+    const iva = Math.round(total / 1.19 * 0.19);
+    return { letra, subtotal, descuento, total, iva };
+  });
+  return { conOpciones: letras.length > 0, letras, comunes, opciones };
+};
+// Filas de tabla agrupadas por opción (para PDF y modal). filaFn(it, i) devuelve un <tr>.
+window.presFilasAgrupadas = (items, calc, filaFn, fmtNum, colspan = 3) => {
+  if (!calc.conOpciones) return items.map(filaFn).join('');
+  const opcionDe = it => (PRES_OPCIONES.includes(it?.opcion) ? it.opcion : '');
+  const cab = txt => `<tr><td colspan="${colspan + 1}" style="padding:10px 12px 6px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#C9A55A;border-bottom:2px solid #C9A55A;">${txt}</td></tr>`;
+  let html = '';
+  let i = 0;
+  if (calc.comunes.length) {
+    html += cab('Incluido en todas las opciones');
+    html += calc.comunes.map(it => filaFn(it, i++)).join('');
+  }
+  calc.opciones.forEach(op => {
+    html += cab('Opción ' + op.letra);
+    html += items.filter(it => opcionDe(it) === op.letra).map(it => filaFn(it, i++)).join('');
+    html += `<tr><td colspan="${colspan}" style="padding:7px 12px;text-align:right;font-weight:700;">Total Opción ${op.letra}${op.descuento > 0 ? ' (con descuento)' : ''}, IVA incluido:</td><td style="padding:7px 12px;text-align:right;font-weight:700;">${fmtNum(op.total)}</td></tr>`;
+  });
+  return html;
+};
+// Bloque de totales cuando hay opciones: un total por opción, sin total general.
+window.presBloqueTotalesOpciones = (calc, fmtNum) => `
+  <table style="width:100%;margin-bottom:24px;">
+    <tr>
+      <td style="width:45%"></td>
+      <td style="width:55%;">
+        <table style="width:100%;font-size:13px;border-top:1px solid #ede3d4;border-collapse:collapse;">
+          ${calc.opciones.map(op => `
+          <tr style="background:#3D1F0A;color:#fff;">
+            <td style="padding:9px 12px;font-weight:700;border-top:3px solid #fff;">OPCIÓN ${op.letra}</td>
+            <td style="padding:9px 12px;text-align:right;font-weight:700;border-top:3px solid #fff;">${fmtNum(op.total)}</td>
+          </tr>
+          <tr>
+            <td colspan="2" style="padding:3px 12px 6px;text-align:right;font-size:11px;color:#888;">
+              ${op.descuento > 0 ? 'Subtotal ' + fmtNum(op.subtotal) + ' · Descuento −' + fmtNum(op.descuento) + ' · ' : ''}Neto ${fmtNum(op.total - op.iva)} · IVA ${fmtNum(op.iva)}
+            </td>
+          </tr>`).join('')}
+        </table>
+        <div style="font-size:11px;color:#888;text-align:right;margin-top:6px;">Las opciones son alternativas: el valor final corresponde a la opción elegida.</div>
+      </td>
+    </tr>
+  </table>`;
+
 window.presAgregarLinea = () => {
   const id = Date.now().toString();
   const cats = [...new Set(prods.map(p => p.cat || p.categoria))];
@@ -1238,7 +1310,7 @@ window.presAgregarLinea = () => {
   const div = document.createElement('div');
   div.className = 'pres-linea';
   div.setAttribute('data-id', id);
-  div.setAttribute('style', 'display:grid;grid-template-columns:110px 1fr 80px 110px 80px 36px;gap:8px;align-items:center;padding:8px 11px;border-bottom:1px solid var(--border);');
+  div.setAttribute('style', 'display:grid;grid-template-columns:110px 1fr 80px 110px 80px 86px 36px;gap:8px;align-items:center;padding:8px 11px;border-bottom:1px solid var(--border);');
   div.innerHTML =
     '<div class="pres-modo-toggle" style="display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden;font-size:10px;">' +
       '<button class="pres-modo-btn active" data-modo="catalogo" onclick="presSetModo(this,\'catalogo\')" style="flex:1;padding:5px 4px;border:none;cursor:pointer;background:var(--dark);color:var(--gold);font-family:\'Jost\',sans-serif;font-size:10px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;">Cat</button>' +
@@ -1255,6 +1327,7 @@ window.presAgregarLinea = () => {
       '<input type="number" class="pres-precio" min="0" step="1" placeholder="0" oninput="presRecalcLinea(this)" style="width:100%;text-align:right;">' +
     '</div>' +
     '<input type="text" class="pres-subtotal-linea" readonly value="$0" style="width:100%;text-align:right;background:var(--sand);color:var(--brown);cursor:default;">' +
+    presOpcionSelectHtml() +
     '<button class="btn btn-sm btn-red" onclick="presEliminarLinea(this)" style="padding:6px 8px;font-size:13px;line-height:1;">&#10005;</button>';
   // ── Drag & drop ────────────────────────────────────────────────────────────
   div.draggable = true;
@@ -1338,7 +1411,7 @@ window.presSetModo = (btn, modo) => {
   btn.style.fontWeight = '600';
   const cantEl = row.querySelector('.pres-cant');
   const precioEl = row.querySelector('.pres-precio');
-  if (cantEl) cantEl.style.display = '';
+  if (cantEl) { cantEl.style.display = ''; cantEl.style.visibility = ''; }
   if (precioEl) precioEl.style.display = '';
   const wrap = row.querySelector('.pres-desc-wrap');
   if (modo === 'catalogo') {
@@ -1357,7 +1430,8 @@ window.presSetModo = (btn, modo) => {
     wrap.style.gap = '';
     wrap.innerHTML = '<input type="text" class="pres-desc-manual" placeholder="Descripción del ítem" style="width:100%;font-size:13px;">';
   } else if (modo === 'pack') {
-    cantEl.style.display = 'none';
+    // visibility (no display) para no correr las columnas de la grilla
+    cantEl.style.visibility = 'hidden';
     precioEl.style.display = 'none';
     wrap.style.display = 'flex';
     wrap.style.flexDirection = 'column';
@@ -1535,6 +1609,7 @@ window.presRecalcLinea = (inputEl) => {
 
 window.presRecalcTotales = () => {
   let subtotal = 0;
+  const itemsCalc = [];
   document.querySelectorAll('.pres-linea').forEach(row => {
     const modoActivo = row.getAttribute('data-modo-linea') || row.querySelector('.pres-modo-btn.active')?.dataset.modo;
     let cant, precio;
@@ -1546,9 +1621,28 @@ window.presRecalcTotales = () => {
       precio = parseFloat(row.querySelector('.pres-precio').value) || 0;
     }
     subtotal += cant * precio;
+    itemsCalc.push({ subtotalLinea: cant * precio, opcion: presOpcionDeFila(row) });
   });
   const descValor = parseFloat(document.getElementById('pres-desc-valor').value) || 0;
   const esPct = document.getElementById('pres-desc-tipo-pct').classList.contains('active');
+  const calcOp = presCalcOpciones(itemsCalc, esPct, descValor);
+  const boxOp = document.getElementById('pres-opciones-totales');
+  const rowTotal = document.getElementById('pres-row-total');
+  if (boxOp && rowTotal) {
+    const rowSub = document.getElementById('pres-val-subtotal')?.closest('.result-row');
+    if (rowSub) rowSub.style.display = calcOp.conOpciones ? 'none' : '';
+    if (calcOp.conOpciones) {
+      rowTotal.style.display = 'none';
+      boxOp.style.display = '';
+      boxOp.innerHTML = calcOp.opciones.map(op =>
+        '<div class="result-row highlight"><span class="lbl">Total Opción ' + op.letra + (op.descuento > 0 ? ' <small style="opacity:.7;">(desc. −' + fmt(op.descuento) + ')</small>' : '') + '</span><span class="val">' + fmt(op.total) + '</span></div>'
+      ).join('') + '<div style="font-size:11px;color:var(--muted);padding:6px 4px 0;">Hay opciones alternativas: no se muestra total general. Las líneas en "Todas" se suman a cada opción.</div>';
+    } else {
+      rowTotal.style.display = '';
+      boxOp.style.display = 'none';
+      boxOp.innerHTML = '';
+    }
+  }
   let descuento = 0;
   if (esPct) {
     descuento = subtotal * (descValor / 100);
@@ -1560,7 +1654,7 @@ window.presRecalcTotales = () => {
   document.getElementById('pres-val-subtotal').textContent = fmt(subtotal);
   document.getElementById('pres-val-descuento').textContent = '−' + fmt(descuento);
   document.getElementById('pres-val-total').textContent = fmt(total);
-  document.getElementById('pres-row-descuento').style.display = descuento > 0 ? '' : 'none';
+  document.getElementById('pres-row-descuento').style.display = (descuento > 0 && !calcOp.conOpciones) ? '' : 'none';
 };
 
 window.presToggleTipoEventoOtro = (sel) => {
@@ -1690,7 +1784,7 @@ window.guardarPresupuesto = async () => {
       });
       items.push({ tipo: 'pack', nombrePack, productosPack, cantidadPersonas, precioPack,
         cantidad: cantidadPersonas, precioUnit: precioPack, descripcion: nombrePack,
-        subtotalLinea: cantidadPersonas * precioPack });
+        subtotalLinea: cantidadPersonas * precioPack, opcion: presOpcionDeFila(row) });
       continue;
     }
     const cant = parseFloat(row.querySelector('.pres-cant')?.value) || 0;
@@ -1709,7 +1803,7 @@ window.guardarPresupuesto = async () => {
       const banoDescPres = chkBanoPres?.checked ? ' (bañado en chocolate)' : '';
       descripcion = tallaVal ? `${nombreBase} (talla ${tallaVal})${banoDescPres}` : `${nombreBase}${banoDescPres}`;
     }
-    items.push({ descripcion, cantidad: cant, precioUnit, subtotalLinea: cant * precioUnit });
+    items.push({ descripcion, cantidad: cant, precioUnit, subtotalLinea: cant * precioUnit, opcion: presOpcionDeFila(row) });
   }
 
   // Calcular totales
@@ -1720,6 +1814,7 @@ window.guardarPresupuesto = async () => {
   descuento = Math.min(Math.max(descuento, 0), subtotal);
   const total = subtotal - descuento;
   const iva = Math.round(total / 1.19 * 0.19);
+  const calcOp = presCalcOpciones(items, esPct, descValor);
 
   // Construir documento
   const presupuesto = {
@@ -1743,7 +1838,17 @@ window.guardarPresupuesto = async () => {
     descuento,
     iva,
     total,
+    // Opciones alternativas: con opciones, subtotal/descuento/iva/total quedan en 0
+    // y lo que vale es cada entrada de "opciones" (no hay total general).
+    conOpciones: calcOp.conOpciones,
+    opciones: calcOp.opciones,
   };
+  if (calcOp.conOpciones) {
+    presupuesto.subtotal = 0;
+    presupuesto.descuento = 0;
+    presupuesto.iva = 0;
+    presupuesto.total = 0;
+  }
 
   // Guardar en Firestore
   const fueEdicion = !!presupuestoEditandoId;
@@ -1839,6 +1944,8 @@ window.editarPresupuesto = async (docId) => {
         presAgregarLinea();
         const rows = container.querySelectorAll('.pres-linea');
         const row  = rows[rows.length - 1];
+        const selOpcion = row.querySelector('.pres-opcion');
+        if (selOpcion) selOpcion.value = PRES_OPCIONES.includes(item.opcion) ? item.opcion : '';
         if (item.tipo === 'pack') {
           const btnPack = row.querySelector('.pres-modo-btn[data-modo="pack"]');
           if (btnPack) presSetModo(btnPack, 'pack');
@@ -1941,6 +2048,8 @@ window.duplicarPresupuesto = async (docId) => {
         presAgregarLinea();
         const rows = container.querySelectorAll('.pres-linea');
         const row  = rows[rows.length - 1];
+        const selOpcion = row.querySelector('.pres-opcion');
+        if (selOpcion) selOpcion.value = PRES_OPCIONES.includes(item.opcion) ? item.opcion : '';
         if (item.tipo === 'pack') {
           const btnPack = row.querySelector('.pres-modo-btn[data-modo="pack"]');
           if (btnPack) presSetModo(btnPack, 'pack');
@@ -2112,7 +2221,7 @@ window.vistaPreviaPresupuesto = (token = null) => {
       });
       items.push({ tipo: 'pack', nombrePack, productosPack, cantidadPersonas, precioPack,
         cantidad: cantidadPersonas, precioUnit: precioPack, descripcion: nombrePack,
-        subtotalLinea: cantidadPersonas * precioPack });
+        subtotalLinea: cantidadPersonas * precioPack, opcion: presOpcionDeFila(row) });
       continue;
     }
     const cant = parseFloat(row.querySelector('.pres-cant')?.value) || 0;
@@ -2131,7 +2240,7 @@ window.vistaPreviaPresupuesto = (token = null) => {
       const banoDescPres = chkBanoPres?.checked ? ' (bañado en chocolate)' : '';
       descripcion = tallaVal ? `${nombreBase} (talla ${tallaVal})${banoDescPres}` : `${nombreBase}${banoDescPres}`;
     }
-    items.push({ descripcion, cantidad: cant, precioUnit, subtotalLinea: cant * precioUnit });
+    items.push({ descripcion, cantidad: cant, precioUnit, subtotalLinea: cant * precioUnit, opcion: presOpcionDeFila(row) });
   }
 
   // Calcular totales
@@ -2145,7 +2254,7 @@ window.vistaPreviaPresupuesto = (token = null) => {
   const neto = total - iva;
 
   // Filas de ítems
-  const filasItems = items.map((it, i) => {
+  const filaItem = (it, i) => {
     const bg = i % 2 === 0 ? '#fdf8f2' : '#fff';
     const cs = 'padding:9px 12px;border-bottom:1px solid #ede3d4;';
     if (it.tipo === 'pack') {
@@ -2164,7 +2273,9 @@ window.vistaPreviaPresupuesto = (token = null) => {
       <td style="${cs};text-align:right;">${fmtNum(it.precioUnit)}</td>
       <td style="${cs};text-align:right;font-weight:600;">${fmtNum(it.subtotalLinea)}</td>
     </tr>`;
-  }).join('');
+  };
+  const calcOp = presCalcOpciones(items, esPct, descValor);
+  const filasItems = presFilasAgrupadas(items, calcOp, filaItem, fmtNum);
 
   // Fila descuento (solo si aplica)
   const filaDescuento = descuento > 0 ? `
@@ -2256,6 +2367,7 @@ window.vistaPreviaPresupuesto = (token = null) => {
   </table>
 
   <!-- Totales -->
+  ${calcOp.conOpciones ? presBloqueTotalesOpciones(calcOp, fmtNum) : `
   <table style="width:100%;margin-bottom:24px;">
     <tr>
       <td style="width:60%"></td>
@@ -2278,6 +2390,7 @@ window.vistaPreviaPresupuesto = (token = null) => {
       </td>
     </tr>
   </table>
+  `}
 
   <!-- Observaciones -->
   ${obs ? `<div style="border:1px solid #ede3d4;border-radius:6px;padding:12px 16px;margin-bottom:20px;font-size:12px;color:#666;"><strong style="color:#3D1F0A;">Observaciones:</strong> ${escAttr(obs)}</div>` : ''}
@@ -2329,7 +2442,9 @@ window.cargarHistorialPresupuestos = async () => {
       return `<tr>
         <td><strong style="color:var(--gold2);">${data.numero || '—'}</strong></td>
         <td>${data.cliente || '—'}</td>
-        <td><strong>${fmtNum(data.total)}</strong></td>
+        <td><strong>${data.conOpciones && Array.isArray(data.opciones) && data.opciones.length
+          ? data.opciones.map(op => op.letra + ' ' + fmtNum(op.total)).join(' · ')
+          : fmtNum(data.total)}</strong></td>
         <td>${fmtTs(data.creadoEn)}</td>
         <td style="white-space:nowrap;"><button class="btn btn-sm btn-xs btn-gray" onclick="verPresupuesto('${d.id}')">👁 Ver</button> <button class="btn btn-sm btn-xs btn-gray" onclick="vistaPreviaDesdeHistorial('${d.id}')">🖨️ Reimprimir</button> <button class="btn btn-sm btn-xs" onclick="editarPresupuesto('${d.id}')">✏️ Editar</button> <button class="btn btn-sm btn-xs btn-gray" onclick="duplicarPresupuesto('${d.id}')">⧉ Duplicar</button></td>
       </tr>`;
@@ -2364,6 +2479,7 @@ window.verPresupuesto = (docId) => {
   const subtotal = data.subtotal  || 0;
   const descuento= data.descuento || 0;
   const total    = data.total     || 0;
+  const calcOp   = presCalcOpciones(items, data.descuentoTipo === 'porcentaje', data.descuentoValor);
 
   const filaDesc = descuento > 0 ? `
     <tr><td colspan="3" style="padding:6px 10px;text-align:right;color:var(--muted);font-size:12px;">
@@ -2398,7 +2514,7 @@ window.verPresupuesto = (docId) => {
         <th style="padding:7px 10px;text-align:right;font-size:10px;letter-spacing:.08em;text-transform:uppercase;">Precio unit.</th>
         <th style="padding:7px 10px;text-align:right;font-size:10px;letter-spacing:.08em;text-transform:uppercase;">Subtotal</th>
       </tr></thead>
-      <tbody>${items.map((it, i) => {
+      <tbody>${presFilasAgrupadas(items, calcOp, (it, i) => {
         const bg = i%2===0?'var(--cream)':'#fff';
         const cs = 'padding:8px 10px;border-bottom:1px solid var(--border);';
         if (it.tipo === 'pack') {
@@ -2417,17 +2533,18 @@ window.verPresupuesto = (docId) => {
           <td style="${cs};text-align:right;">${fmtNum(it.precioUnit)}</td>
           <td style="${cs};text-align:right;font-weight:600;">${fmtNum(it.subtotalLinea)}</td>
         </tr>`;
-      }).join('')}
+      }, fmtNum)}
       </tbody>
-      <tfoot>
+      ${calcOp.conOpciones ? '' : `<tfoot>
         ${descuento > 0 ? `<tr><td colspan="3" style="padding:6px 10px;text-align:right;color:var(--muted);font-size:12px;">Subtotal:</td><td style="padding:6px 10px;text-align:right;">${fmtNum(subtotal)}</td></tr>` : ''}
         ${filaDesc}
         <tr style="border-top:2px solid var(--gold);">
           <td colspan="3" style="padding:8px 10px;text-align:right;font-weight:700;">TOTAL:</td>
           <td style="padding:8px 10px;text-align:right;font-weight:700;font-size:15px;color:var(--gold2);">${fmtNum(total)}</td>
         </tr>
-      </tfoot>
+      </tfoot>`}
     </table>
+    ${calcOp.conOpciones ? `<div style="background:var(--sand);border-radius:6px;padding:10px 14px;margin-bottom:14px;font-size:13px;">${calcOp.opciones.map(op => `<div style="display:flex;justify-content:space-between;padding:3px 0;"><strong>Total Opción ${op.letra}</strong><strong style="color:var(--gold2);">${fmtNum(op.total)}</strong></div>`).join('')}<div style="font-size:11px;color:var(--muted);margin-top:4px;">Opciones alternativas: sin total general.</div></div>` : ''}
 
     ${(data.observaciones||data.formaPago||data.validoHasta) ? `
     <div style="background:var(--sand);border-radius:6px;padding:12px 14px;font-size:12px;">
@@ -2463,7 +2580,7 @@ window.vistaPreviaDesdeHistorial = (docId) => {
   const iva = data.iva || Math.round(total / 1.19 * 0.19);
   const neto = total - iva;
 
-  const filasItems = items.map((it, i) => {
+  const filaItem = (it, i) => {
     const bg = i % 2 === 0 ? '#fdf8f2' : '#fff';
     const cs = 'padding:9px 12px;border-bottom:1px solid #ede3d4;';
     if (it.tipo === 'pack') {
@@ -2482,7 +2599,9 @@ window.vistaPreviaDesdeHistorial = (docId) => {
       <td style="${cs};text-align:right;">${fmtNum(it.precioUnit)}</td>
       <td style="${cs};text-align:right;font-weight:600;">${fmtNum(it.subtotalLinea)}</td>
     </tr>`;
-  }).join('');
+  };
+  const calcOp = presCalcOpciones(items, data.descuentoTipo === 'porcentaje', data.descuentoValor);
+  const filasItems = presFilasAgrupadas(items, calcOp, filaItem, fmtNum);
 
   const filaDescuento = descuento > 0 ? `
     <tr>
@@ -2562,6 +2681,7 @@ window.vistaPreviaDesdeHistorial = (docId) => {
     <tbody>${filasItems}</tbody>
   </table>
 
+  ${calcOp.conOpciones ? presBloqueTotalesOpciones(calcOp, fmtNum) : `
   <table style="width:100%;margin-bottom:24px;">
     <tr>
       <td style="width:60%"></td>
@@ -2584,6 +2704,7 @@ window.vistaPreviaDesdeHistorial = (docId) => {
       </td>
     </tr>
   </table>
+  `}
 
   ${data.observaciones ? `<div style="border:1px solid #ede3d4;border-radius:6px;padding:12px 16px;margin-bottom:20px;font-size:12px;color:#666;"><strong style="color:#3D1F0A;">Observaciones:</strong> ${escAttr(data.observaciones)}</div>` : ''}
 
