@@ -233,12 +233,6 @@ function ValidarContent() {
             <Fragment key={op.letra}>
               <tr><td colSpan={4} style={cabeceraGrupo}>Opción {op.letra}</td></tr>
               {items.filter(it => opcionDe(it) === op.letra).map((it, i) => <FilaItem key={op.letra + i} it={it} i={i} />)}
-              <tr>
-                <td colSpan={3} style={{ padding: '7px 12px', textAlign: 'right', fontWeight: 700 }}>
-                  Total Opción {op.letra}, IVA incluido:
-                </td>
-                <td style={{ padding: '7px 12px', textAlign: 'right', fontWeight: 700 }}>{fmtNum(op.total)}</td>
-              </tr>
             </Fragment>
           ))}
         </tbody>
@@ -248,13 +242,8 @@ function ValidarContent() {
       {conOpciones ? (
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 28 }}>
           <div style={{ width: 300 }}>
-            {opciones.map(op => (
-              <div key={op.letra} style={{ display: 'flex', justifyContent: 'space-between', background: '#3D1F0A', color: '#fff', padding: '9px 12px', borderRadius: 4, marginBottom: 6, fontWeight: 700, fontSize: 14 }}>
-                <span>OPCIÓN {op.letra}</span><span>{fmtNum(op.total)}</span>
-              </div>
-            ))}
-            <p style={{ fontSize: 11, color: '#888', textAlign: 'right' }}>
-              Las opciones son alternativas: el valor final corresponde a la opción elegida.
+            <p style={{ fontSize: 12, color: '#666', textAlign: 'right' }}>
+              Las opciones son alternativas. El valor final se confirma según la opción elegida.
             </p>
           </div>
         </div>

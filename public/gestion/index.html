@@ -1263,7 +1263,8 @@ window.presCalcOpciones = (items, esPct, descValor) => {
   return { conOpciones: letras.length > 0, letras, comunes, opciones };
 };
 // Filas de tabla agrupadas por opción (para PDF y modal). filaFn(it, i) devuelve un <tr>.
-window.presFilasAgrupadas = (items, calc, filaFn, fmtNum, colspan = 3) => {
+// conTotales=false: no muestra la fila 'Total Opción X' (PDF que recibe el cliente).
+window.presFilasAgrupadas = (items, calc, filaFn, fmtNum, colspan = 3, conTotales = true) => {
   if (!calc.conOpciones) return items.map(filaFn).join('');
   const opcionDe = it => (PRES_OPCIONES.includes(it?.opcion) ? it.opcion : '');
   const cab = txt => `<tr><td colspan="${colspan + 1}" style="padding:10px 12px 6px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#C9A55A;border-bottom:2px solid #C9A55A;">${txt}</td></tr>`;
@@ -1276,11 +1277,16 @@ window.presFilasAgrupadas = (items, calc, filaFn, fmtNum, colspan = 3) => {
   calc.opciones.forEach(op => {
     html += cab('Opción ' + op.letra);
     html += items.filter(it => opcionDe(it) === op.letra).map(it => filaFn(it, i++)).join('');
-    html += `<tr><td colspan="${colspan}" style="padding:7px 12px;text-align:right;font-weight:700;">Total Opción ${op.letra}${op.descuento > 0 ? ' (con descuento)' : ''}, IVA incluido:</td><td style="padding:7px 12px;text-align:right;font-weight:700;">${fmtNum(op.total)}</td></tr>`;
+    if (conTotales) html += `<tr><td colspan="${colspan}" style="padding:7px 12px;text-align:right;font-weight:700;">Total Opción ${op.letra}${op.descuento > 0 ? ' (con descuento)' : ''}, IVA incluido:</td><td style="padding:7px 12px;text-align:right;font-weight:700;">${fmtNum(op.total)}</td></tr>`;
   });
   return html;
 };
 // Bloque de totales cuando hay opciones: un total por opción, sin total general.
+// PDF del cliente con opciones: sin montos totales, solo la nota de que son alternativas.
+window.presNotaOpcionesCliente = () => `
+  <div style="margin:4px 0 24px;padding:12px 16px;border:1px solid #ede3d4;border-radius:6px;font-size:12px;color:#666;text-align:center;">
+    Las opciones son alternativas. El valor final se confirma según la opción elegida.
+  </div>`;
 window.presBloqueTotalesOpciones = (calc, fmtNum) => `
   <table style="width:100%;margin-bottom:24px;">
     <tr>
@@ -2275,7 +2281,7 @@ window.vistaPreviaPresupuesto = (token = null) => {
     </tr>`;
   };
   const calcOp = presCalcOpciones(items, esPct, descValor);
-  const filasItems = presFilasAgrupadas(items, calcOp, filaItem, fmtNum);
+  const filasItems = presFilasAgrupadas(items, calcOp, filaItem, fmtNum, 3, false);
 
   // Fila descuento (solo si aplica)
   const filaDescuento = descuento > 0 ? `
@@ -2367,7 +2373,7 @@ window.vistaPreviaPresupuesto = (token = null) => {
   </table>
 
   <!-- Totales -->
-  ${calcOp.conOpciones ? presBloqueTotalesOpciones(calcOp, fmtNum) : `
+  ${calcOp.conOpciones ? presNotaOpcionesCliente() : `
   <table style="width:100%;margin-bottom:24px;">
     <tr>
       <td style="width:60%"></td>
@@ -2601,7 +2607,7 @@ window.vistaPreviaDesdeHistorial = (docId) => {
     </tr>`;
   };
   const calcOp = presCalcOpciones(items, data.descuentoTipo === 'porcentaje', data.descuentoValor);
-  const filasItems = presFilasAgrupadas(items, calcOp, filaItem, fmtNum);
+  const filasItems = presFilasAgrupadas(items, calcOp, filaItem, fmtNum, 3, false);
 
   const filaDescuento = descuento > 0 ? `
     <tr>
@@ -2681,7 +2687,7 @@ window.vistaPreviaDesdeHistorial = (docId) => {
     <tbody>${filasItems}</tbody>
   </table>
 
-  ${calcOp.conOpciones ? presBloqueTotalesOpciones(calcOp, fmtNum) : `
+  ${calcOp.conOpciones ? presNotaOpcionesCliente() : `
   <table style="width:100%;margin-bottom:24px;">
     <tr>
       <td style="width:60%"></td>
