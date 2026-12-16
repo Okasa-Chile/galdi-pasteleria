@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Fragment, Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import Image from 'next/image';
@@ -11,6 +11,16 @@ interface PresupuestoItem {
   cantidad: number;
   precioUnit: number;
   subtotalLinea: number;
+  /** '' o ausente = común a todas las opciones */
+  opcion?: string;
+}
+
+interface PresupuestoOpcion {
+  letra: string;
+  subtotal: number;
+  descuento: number;
+  total: number;
+  iva: number;
 }
 
 interface Presupuesto {
@@ -25,10 +35,32 @@ interface Presupuesto {
   descuento: number;
   iva: number;
   total: number;
+  conOpciones?: boolean;
+  opciones?: PresupuestoOpcion[];
   creadoEn?: { toDate: () => Date };
 }
 
 const fmtNum = (n: number) => '$' + Math.round(n).toLocaleString('es-CL');
+
+const LETRAS_OPCION = ['A', 'B', 'C', 'D'];
+const opcionDe = (it: PresupuestoItem) => (LETRAS_OPCION.includes(it.opcion ?? '') ? (it.opcion as string) : '');
+
+const celda = { padding: '8px 12px', borderBottom: '1px solid #ede3d4' } as const;
+const cabeceraGrupo = {
+  padding: '10px 12px 6px', fontSize: 12, fontWeight: 700, letterSpacing: '0.08em',
+  textTransform: 'uppercase', color: '#C9A55A', borderBottom: '2px solid #C9A55A',
+} as const;
+
+function FilaItem({ it, i }: { it: PresupuestoItem; i: number }) {
+  return (
+    <tr style={{ background: i % 2 === 0 ? '#fdf8f2' : '#fff' }}>
+      <td style={celda}>{it.descripcion}</td>
+      <td style={{ ...celda, textAlign: 'center' }}>{it.cantidad}</td>
+      <td style={{ ...celda, textAlign: 'right' }}>{fmtNum(it.precioUnit)}</td>
+      <td style={{ ...celda, textAlign: 'right', fontWeight: 600 }}>{fmtNum(it.subtotalLinea)}</td>
+    </tr>
+  );
+}
 
 const fmtFecha = (v?: string) => {
   if (!v) return '—';
@@ -113,6 +145,11 @@ function ValidarContent() {
 
   if (!pres) return null;
 
+  const items = pres.items ?? [];
+  const comunes = items.filter(it => !opcionDe(it));
+  const opciones = pres.conOpciones && Array.isArray(pres.opciones) ? pres.opciones : [];
+  const conOpciones = opciones.length > 0;
+
   return (
     <div style={{ maxWidth: 720, margin: '0 auto', padding: '32px 20px' }}>
 
@@ -185,18 +222,43 @@ function ValidarContent() {
           </tr>
         </thead>
         <tbody>
-          {(pres.items ?? []).map((it, i) => (
-            <tr key={i} style={{ background: i % 2 === 0 ? '#fdf8f2' : '#fff' }}>
-              <td style={{ padding: '8px 12px', borderBottom: '1px solid #ede3d4' }}>{it.descripcion}</td>
-              <td style={{ padding: '8px 12px', borderBottom: '1px solid #ede3d4', textAlign: 'center' }}>{it.cantidad}</td>
-              <td style={{ padding: '8px 12px', borderBottom: '1px solid #ede3d4', textAlign: 'right' }}>{fmtNum(it.precioUnit)}</td>
-              <td style={{ padding: '8px 12px', borderBottom: '1px solid #ede3d4', textAlign: 'right', fontWeight: 600 }}>{fmtNum(it.subtotalLinea)}</td>
-            </tr>
+          {!conOpciones && items.map((it, i) => <FilaItem key={i} it={it} i={i} />)}
+          {conOpciones && comunes.length > 0 && (
+            <>
+              <tr><td colSpan={4} style={cabeceraGrupo}>Incluido en todas las opciones</td></tr>
+              {comunes.map((it, i) => <FilaItem key={'c' + i} it={it} i={i} />)}
+            </>
+          )}
+          {conOpciones && opciones.map(op => (
+            <Fragment key={op.letra}>
+              <tr><td colSpan={4} style={cabeceraGrupo}>Opción {op.letra}</td></tr>
+              {items.filter(it => opcionDe(it) === op.letra).map((it, i) => <FilaItem key={op.letra + i} it={it} i={i} />)}
+              <tr>
+                <td colSpan={3} style={{ padding: '7px 12px', textAlign: 'right', fontWeight: 700 }}>
+                  Total Opción {op.letra}, IVA incluido:
+                </td>
+                <td style={{ padding: '7px 12px', textAlign: 'right', fontWeight: 700 }}>{fmtNum(op.total)}</td>
+              </tr>
+            </Fragment>
           ))}
         </tbody>
       </table>
 
       {/* Totales */}
+      {conOpciones ? (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 28 }}>
+          <div style={{ width: 300 }}>
+            {opciones.map(op => (
+              <div key={op.letra} style={{ display: 'flex', justifyContent: 'space-between', background: '#3D1F0A', color: '#fff', padding: '9px 12px', borderRadius: 4, marginBottom: 6, fontWeight: 700, fontSize: 14 }}>
+                <span>OPCIÓN {op.letra}</span><span>{fmtNum(op.total)}</span>
+              </div>
+            ))}
+            <p style={{ fontSize: 11, color: '#888', textAlign: 'right' }}>
+              Las opciones son alternativas: el valor final corresponde a la opción elegida.
+            </p>
+          </div>
+        </div>
+      ) : (
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 28 }}>
         <table style={{ fontSize: 13, width: 260, borderTop: '1px solid #ede3d4' }}>
           <tbody>
@@ -221,6 +283,7 @@ function ValidarContent() {
           </tbody>
         </table>
       </div>
+      )}
 
       {/* Pie */}
       <div style={{ borderTop: '1px solid #ede3d4', paddingTop: 14, fontSize: 11, color: '#aaa', textAlign: 'center' }}>
