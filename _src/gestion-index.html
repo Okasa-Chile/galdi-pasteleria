@@ -554,13 +554,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold);}
         <div class="card-title" style="margin-bottom:0;">Detalle del presupuesto</div>
         <button class="btn btn-sm" onclick="presAgregarLinea()">+ Agregar línea</button>
       </div>
-      <div id="pres-header-lineas" style="display:none;grid-template-columns:110px 1fr 80px 110px 80px 86px 36px;gap:8px;background:var(--sand);padding:7px 11px;border-radius:6px 6px 0 0;margin-bottom:0;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;">
+      <div id="pres-header-lineas" style="display:none;grid-template-columns:150px 1fr 80px 110px 80px 36px;gap:8px;background:var(--sand);padding:7px 11px;border-radius:6px 6px 0 0;margin-bottom:0;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;">
         <span>Modo</span>
         <span>Descripción / Producto</span>
         <span>Cant.</span>
         <span>Precio unit.</span>
         <span>Sub.</span>
-        <span>Opción</span>
         <span></span>
       </div>
       <div id="pres-lineas"></div>
@@ -1282,11 +1281,18 @@ window.presFilasAgrupadas = (items, calc, filaFn, fmtNum, colspan = 3, conTotale
   return html;
 };
 // Bloque de totales cuando hay opciones: un total por opción, sin total general.
-// PDF del cliente con opciones: sin montos totales, solo la nota de que son alternativas.
-window.presNotaOpcionesCliente = () => `
+// PDF del cliente sin total (opciones o solo ítems especiales): solo una nota.
+window.presNotaOpcionesCliente = (txt = 'Las opciones son alternativas. El valor final se confirma según la opción elegida.') => `
   <div style="margin:4px 0 24px;padding:12px 16px;border:1px solid #ede3d4;border-radius:6px;font-size:12px;color:#666;text-align:center;">
-    Las opciones son alternativas. El valor final se confirma según la opción elegida.
+    ${txt}
   </div>`;
+// Ítems especiales (modo ESP): muestran precio pero no suman al total.
+window.presEsEsp = it => it?.tipo === 'especial';
+window.presSoloEspeciales = items => (items || []).some(presEsEsp) && !(items || []).some(it => !presEsEsp(it));
+window.presMarcaEsp = it => presEsEsp(it) ? ' <span style="color:#C9A55A;font-weight:700;">*</span>' : '';
+window.presNotaEspeciales = items => (items || []).some(presEsEsp) && !presSoloEspeciales(items)
+  ? '<div style="font-size:11px;color:#888;margin:-14px 0 20px;text-align:right;">* Ítem especial: valor referencial, no incluido en el total.</div>' : '';
+const PRES_NOTA_SOLO_ESP = 'Valores referenciales por ítem. El total se confirma según lo que se elija.';
 window.presBloqueTotalesOpciones = (calc, fmtNum) => `
   <table style="width:100%;margin-bottom:24px;">
     <tr>
@@ -1316,12 +1322,13 @@ window.presAgregarLinea = () => {
   const div = document.createElement('div');
   div.className = 'pres-linea';
   div.setAttribute('data-id', id);
-  div.setAttribute('style', 'display:grid;grid-template-columns:110px 1fr 80px 110px 80px 86px 36px;gap:8px;align-items:center;padding:8px 11px;border-bottom:1px solid var(--border);');
+  div.setAttribute('style', 'display:grid;grid-template-columns:150px 1fr 80px 110px 80px 36px;gap:8px;align-items:center;padding:8px 11px;border-bottom:1px solid var(--border);');
   div.innerHTML =
     '<div class="pres-modo-toggle" style="display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden;font-size:10px;">' +
       '<button class="pres-modo-btn active" data-modo="catalogo" onclick="presSetModo(this,\'catalogo\')" style="flex:1;padding:5px 4px;border:none;cursor:pointer;background:var(--dark);color:var(--gold);font-family:\'Jost\',sans-serif;font-size:10px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;">Cat</button>' +
       '<button class="pres-modo-btn" data-modo="manual" onclick="presSetModo(this,\'manual\')" style="flex:1;padding:5px 4px;border:none;cursor:pointer;background:#fff;color:var(--muted);font-family:\'Jost\',sans-serif;font-size:10px;letter-spacing:.06em;text-transform:uppercase;">Man</button>' +
       '<button class="pres-modo-btn" data-modo="pack" onclick="presSetModo(this,\'pack\')" style="flex:1;padding:5px 4px;border:none;cursor:pointer;background:#fff;color:var(--muted);font-family:\'Jost\',sans-serif;font-size:10px;letter-spacing:.06em;text-transform:uppercase;">Pack</button>' +
+      '<button class="pres-modo-btn" data-modo="esp" title="Especial: muestra precio pero no suma al total" onclick="presSetModo(this,\'esp\')" style="flex:1;padding:5px 4px;border:none;cursor:pointer;background:#fff;color:var(--muted);font-family:\'Jost\',sans-serif;font-size:10px;letter-spacing:.06em;text-transform:uppercase;">Esp</button>' +
     '</div>' +
     '<div class="pres-desc-wrap" style="display:flex;flex-direction:column;gap:4px;">' +
       '<select class="pres-cat-sel" onchange="presCargarProductos(this)" style="font-size:12px;">' + catOpts + '</select>' +
@@ -1333,7 +1340,6 @@ window.presAgregarLinea = () => {
       '<input type="number" class="pres-precio" min="0" step="1" placeholder="0" oninput="presRecalcLinea(this)" style="width:100%;text-align:right;">' +
     '</div>' +
     '<input type="text" class="pres-subtotal-linea" readonly value="$0" style="width:100%;text-align:right;background:var(--sand);color:var(--brown);cursor:default;">' +
-    presOpcionSelectHtml() +
     '<button class="btn btn-sm btn-red" onclick="presEliminarLinea(this)" style="padding:6px 8px;font-size:13px;line-height:1;">&#10005;</button>';
   // ── Drag & drop ────────────────────────────────────────────────────────────
   div.draggable = true;
@@ -1404,6 +1410,11 @@ window.presAgregarProductoPack = (btn) => {
 
 window.presSetModo = (btn, modo) => {
   const row = btn.closest('.pres-linea');
+  // Entre MAN y ESP se conservan descripción y precio (solo cambia si suma o no).
+  const modoPrevio = row.getAttribute('data-modo-linea') || row.querySelector('.pres-modo-btn.active')?.dataset.modo;
+  const conservar = ['manual', 'esp'].includes(modoPrevio) && ['manual', 'esp'].includes(modo);
+  const descPrevia = row.querySelector('.pres-desc-manual')?.value || '';
+  const precioPrevio = row.querySelector('.pres-precio')?.value || '';
   row.setAttribute('data-modo-linea', modo);
   row.querySelectorAll('.pres-modo-btn').forEach(b => {
     b.classList.remove('active');
@@ -1430,11 +1441,11 @@ window.presSetModo = (btn, modo) => {
       '<select class="pres-cat-sel" onchange="presCargarProductos(this)" style="font-size:12px;">' + catOpts + '</select>' +
       '<select class="pres-prod-sel" onchange="presAutocompletarPrecio(this)" disabled style="font-size:12px;background:var(--sand);color:var(--muted);cursor:not-allowed;"><option value="">-- Producto --</option></select>' +
       '<select class="sel-talla-linea" onchange="presTallaChanged(this)" style="display:none;font-size:12px;"><option value="">— Talla —</option><option value="S">S — 8 a 10 p.</option><option value="M">M — 14 a 16 p.</option><option value="L">L — 20 a 22 p.</option><option value="XL" class="opt-xl-pres" style="display:none">XL — 25 p.</option></select>';
-  } else if (modo === 'manual') {
+  } else if (modo === 'manual' || modo === 'esp') {
     wrap.style.display = '';
     wrap.style.flexDirection = '';
     wrap.style.gap = '';
-    wrap.innerHTML = '<input type="text" class="pres-desc-manual" placeholder="Descripción del ítem" style="width:100%;font-size:13px;">';
+    wrap.innerHTML = '<input type="text" class="pres-desc-manual" placeholder="' + (modo === 'esp' ? 'Ítem especial (precio visible, no suma al total)' : 'Descripción del ítem') + '" style="width:100%;font-size:13px;">';
   } else if (modo === 'pack') {
     // visibility (no display) para no correr las columnas de la grilla
     cantEl.style.visibility = 'hidden';
@@ -1458,10 +1469,16 @@ window.presSetModo = (btn, modo) => {
     return;
   }
   const precioInput = row.querySelector('.pres-precio');
-  precioInput.value = '';
+  precioInput.value = conservar ? precioPrevio : '';
   precioInput.readOnly = false;
   precioInput.style.background = '';
   precioInput.style.cursor = '';
+  if (conservar) {
+    const descNueva = row.querySelector('.pres-desc-manual');
+    if (descNueva) descNueva.value = descPrevia;
+    presRecalcLinea(precioInput);
+    return;
+  }
   row.querySelector('.pres-subtotal-linea').value = '$0';
   presRecalcTotales();
 };
@@ -1626,7 +1643,7 @@ window.presRecalcTotales = () => {
       cant = parseFloat(row.querySelector('.pres-cant').value) || 0;
       precio = parseFloat(row.querySelector('.pres-precio').value) || 0;
     }
-    subtotal += cant * precio;
+    if (modoActivo !== 'esp') subtotal += cant * precio;
     itemsCalc.push({ subtotalLinea: cant * precio, opcion: presOpcionDeFila(row) });
   });
   const descValor = parseFloat(document.getElementById('pres-desc-valor').value) || 0;
@@ -1660,6 +1677,10 @@ window.presRecalcTotales = () => {
   document.getElementById('pres-val-subtotal').textContent = fmt(subtotal);
   document.getElementById('pres-val-descuento').textContent = '−' + fmt(descuento);
   document.getElementById('pres-val-total').textContent = fmt(total);
+  const modosFilas = [...document.querySelectorAll('.pres-linea')].map(r => r.getAttribute('data-modo-linea') || r.querySelector('.pres-modo-btn.active')?.dataset.modo);
+  if (modosFilas.length && modosFilas.every(m => m === 'esp')) {
+    document.getElementById('pres-val-total').textContent = 'Sin total (solo ítems ESP)';
+  }
   document.getElementById('pres-row-descuento').style.display = (descuento > 0 && !calcOp.conOpciones) ? '' : 'none';
 };
 
@@ -1809,11 +1830,11 @@ window.guardarPresupuesto = async () => {
       const banoDescPres = chkBanoPres?.checked ? ' (bañado en chocolate)' : '';
       descripcion = tallaVal ? `${nombreBase} (talla ${tallaVal})${banoDescPres}` : `${nombreBase}${banoDescPres}`;
     }
-    items.push({ descripcion, cantidad: cant, precioUnit, subtotalLinea: cant * precioUnit, opcion: presOpcionDeFila(row) });
+    items.push({ ...(modoActivo === 'esp' ? { tipo: 'especial' } : {}), descripcion, cantidad: cant, precioUnit, subtotalLinea: cant * precioUnit, opcion: presOpcionDeFila(row) });
   }
 
   // Calcular totales
-  const subtotal = items.reduce((a, i) => a + i.subtotalLinea, 0);
+  const subtotal = items.reduce((a, i) => a + (i.tipo === 'especial' ? 0 : i.subtotalLinea), 0);
   const descValor = parseFloat(document.getElementById('pres-desc-valor')?.value) || 0;
   const esPct = document.getElementById('pres-desc-tipo-pct')?.classList.contains('active');
   let descuento = esPct ? subtotal * (descValor / 100) : descValor;
@@ -1979,8 +2000,9 @@ window.editarPresupuesto = async (docId) => {
             presRecalcLinea(precioPackInput);
           }
         } else {
-          const btnManual = row.querySelector('.pres-modo-btn[data-modo="manual"]');
-          if (btnManual) presSetModo(btnManual, 'manual');
+          const modoItem = item.tipo === 'especial' ? 'esp' : 'manual';
+          const btnManual = row.querySelector('.pres-modo-btn[data-modo="' + modoItem + '"]');
+          if (btnManual) presSetModo(btnManual, modoItem);
           const descInput = row.querySelector('.pres-desc-manual');
           if (descInput) descInput.value = item.descripcion || '';
           const cantInput = row.querySelector('.pres-cant');
@@ -2083,8 +2105,9 @@ window.duplicarPresupuesto = async (docId) => {
             presRecalcLinea(precioPackInput);
           }
         } else {
-          const btnManual = row.querySelector('.pres-modo-btn[data-modo="manual"]');
-          if (btnManual) presSetModo(btnManual, 'manual');
+          const modoItem = item.tipo === 'especial' ? 'esp' : 'manual';
+          const btnManual = row.querySelector('.pres-modo-btn[data-modo="' + modoItem + '"]');
+          if (btnManual) presSetModo(btnManual, modoItem);
           const descInput = row.querySelector('.pres-desc-manual');
           if (descInput) descInput.value = item.descripcion || '';
           const cantInput = row.querySelector('.pres-cant');
@@ -2246,11 +2269,11 @@ window.vistaPreviaPresupuesto = (token = null) => {
       const banoDescPres = chkBanoPres?.checked ? ' (bañado en chocolate)' : '';
       descripcion = tallaVal ? `${nombreBase} (talla ${tallaVal})${banoDescPres}` : `${nombreBase}${banoDescPres}`;
     }
-    items.push({ descripcion, cantidad: cant, precioUnit, subtotalLinea: cant * precioUnit, opcion: presOpcionDeFila(row) });
+    items.push({ ...(modoActivo === 'esp' ? { tipo: 'especial' } : {}), descripcion, cantidad: cant, precioUnit, subtotalLinea: cant * precioUnit, opcion: presOpcionDeFila(row) });
   }
 
   // Calcular totales
-  const subtotal = items.reduce((a, i) => a + i.subtotalLinea, 0);
+  const subtotal = items.reduce((a, i) => a + (i.tipo === 'especial' ? 0 : i.subtotalLinea), 0);
   const descValor = parseFloat(document.getElementById('pres-desc-valor')?.value) || 0;
   const esPct = document.getElementById('pres-desc-tipo-pct')?.classList.contains('active');
   let descuento = esPct ? subtotal * (descValor / 100) : descValor;
@@ -2274,7 +2297,7 @@ window.vistaPreviaPresupuesto = (token = null) => {
       </tr>`;
     }
     return `<tr style="background:${bg};">
-      <td style="${cs}">${escAttr(it.descripcion)}</td>
+      <td style="${cs}">${escAttr(it.descripcion)}${presMarcaEsp(it)}</td>
       <td style="${cs};text-align:center;">${it.cantidad}</td>
       <td style="${cs};text-align:right;">${fmtNum(it.precioUnit)}</td>
       <td style="${cs};text-align:right;font-weight:600;">${fmtNum(it.subtotalLinea)}</td>
@@ -2373,7 +2396,7 @@ window.vistaPreviaPresupuesto = (token = null) => {
   </table>
 
   <!-- Totales -->
-  ${calcOp.conOpciones ? presNotaOpcionesCliente() : `
+  ${presNotaEspeciales(items)}${calcOp.conOpciones ? presNotaOpcionesCliente() : presSoloEspeciales(items) ? presNotaOpcionesCliente(PRES_NOTA_SOLO_ESP) : `
   <table style="width:100%;margin-bottom:24px;">
     <tr>
       <td style="width:60%"></td>
@@ -2450,7 +2473,7 @@ window.cargarHistorialPresupuestos = async () => {
         <td>${data.cliente || '—'}</td>
         <td><strong>${data.conOpciones && Array.isArray(data.opciones) && data.opciones.length
           ? data.opciones.map(op => op.letra + ' ' + fmtNum(op.total)).join(' · ')
-          : fmtNum(data.total)}</strong></td>
+          : presSoloEspeciales(data.items) ? 'Sin total (ESP)' : fmtNum(data.total)}</strong></td>
         <td>${fmtTs(data.creadoEn)}</td>
         <td style="white-space:nowrap;"><button class="btn btn-sm btn-xs btn-gray" onclick="verPresupuesto('${d.id}')">👁 Ver</button> <button class="btn btn-sm btn-xs btn-gray" onclick="vistaPreviaDesdeHistorial('${d.id}')">🖨️ Reimprimir</button> <button class="btn btn-sm btn-xs" onclick="editarPresupuesto('${d.id}')">✏️ Editar</button> <button class="btn btn-sm btn-xs btn-gray" onclick="duplicarPresupuesto('${d.id}')">⧉ Duplicar</button></td>
       </tr>`;
@@ -2534,14 +2557,14 @@ window.verPresupuesto = (docId) => {
           </tr>`;
         }
         return `<tr style="background:${bg};">
-          <td style="${cs}">${escAttr(it.descripcion||'—')}</td>
+          <td style="${cs}">${escAttr(it.descripcion||'—')}${presMarcaEsp(it)}</td>
           <td style="${cs};text-align:center;">${it.cantidad}</td>
           <td style="${cs};text-align:right;">${fmtNum(it.precioUnit)}</td>
           <td style="${cs};text-align:right;font-weight:600;">${fmtNum(it.subtotalLinea)}</td>
         </tr>`;
       }, fmtNum)}
       </tbody>
-      ${calcOp.conOpciones ? '' : `<tfoot>
+      ${calcOp.conOpciones || presSoloEspeciales(items) ? '' : `<tfoot>
         ${descuento > 0 ? `<tr><td colspan="3" style="padding:6px 10px;text-align:right;color:var(--muted);font-size:12px;">Subtotal:</td><td style="padding:6px 10px;text-align:right;">${fmtNum(subtotal)}</td></tr>` : ''}
         ${filaDesc}
         <tr style="border-top:2px solid var(--gold);">
@@ -2600,7 +2623,7 @@ window.vistaPreviaDesdeHistorial = (docId) => {
       </tr>`;
     }
     return `<tr style="background:${bg};">
-      <td style="${cs}">${escAttr(it.descripcion || '—')}</td>
+      <td style="${cs}">${escAttr(it.descripcion || '—')}${presMarcaEsp(it)}</td>
       <td style="${cs};text-align:center;">${it.cantidad}</td>
       <td style="${cs};text-align:right;">${fmtNum(it.precioUnit)}</td>
       <td style="${cs};text-align:right;font-weight:600;">${fmtNum(it.subtotalLinea)}</td>
@@ -2687,7 +2710,7 @@ window.vistaPreviaDesdeHistorial = (docId) => {
     <tbody>${filasItems}</tbody>
   </table>
 
-  ${calcOp.conOpciones ? presNotaOpcionesCliente() : `
+  ${presNotaEspeciales(items)}${calcOp.conOpciones ? presNotaOpcionesCliente() : presSoloEspeciales(items) ? presNotaOpcionesCliente(PRES_NOTA_SOLO_ESP) : `
   <table style="width:100%;margin-bottom:24px;">
     <tr>
       <td style="width:60%"></td>

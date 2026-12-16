@@ -11,6 +11,8 @@ interface PresupuestoItem {
   cantidad: number;
   precioUnit: number;
   subtotalLinea: number;
+  /** 'especial' = ítem ESP: muestra precio pero no suma al total */
+  tipo?: string;
   /** '' o ausente = común a todas las opciones */
   opcion?: string;
 }
@@ -54,7 +56,10 @@ const cabeceraGrupo = {
 function FilaItem({ it, i }: { it: PresupuestoItem; i: number }) {
   return (
     <tr style={{ background: i % 2 === 0 ? '#fdf8f2' : '#fff' }}>
-      <td style={celda}>{it.descripcion}</td>
+      <td style={celda}>
+        {it.descripcion}
+        {it.tipo === 'especial' && <span style={{ color: '#C9A55A', fontWeight: 700 }}> *</span>}
+      </td>
       <td style={{ ...celda, textAlign: 'center' }}>{it.cantidad}</td>
       <td style={{ ...celda, textAlign: 'right' }}>{fmtNum(it.precioUnit)}</td>
       <td style={{ ...celda, textAlign: 'right', fontWeight: 600 }}>{fmtNum(it.subtotalLinea)}</td>
@@ -149,6 +154,8 @@ function ValidarContent() {
   const comunes = items.filter(it => !opcionDe(it));
   const opciones = pres.conOpciones && Array.isArray(pres.opciones) ? pres.opciones : [];
   const conOpciones = opciones.length > 0;
+  const hayEspeciales = items.some(it => it.tipo === 'especial');
+  const soloEspeciales = hayEspeciales && items.every(it => it.tipo === 'especial');
 
   return (
     <div style={{ maxWidth: 720, margin: '0 auto', padding: '32px 20px' }}>
@@ -239,11 +246,18 @@ function ValidarContent() {
       </table>
 
       {/* Totales */}
-      {conOpciones ? (
+      {hayEspeciales && !soloEspeciales && (
+        <p style={{ fontSize: 11, color: '#888', textAlign: 'right', marginTop: -12, marginBottom: 16 }}>
+          * Ítem especial: valor referencial, no incluido en el total.
+        </p>
+      )}
+      {conOpciones || soloEspeciales ? (
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 28 }}>
           <div style={{ width: 300 }}>
             <p style={{ fontSize: 12, color: '#666', textAlign: 'right' }}>
-              Las opciones son alternativas. El valor final se confirma según la opción elegida.
+              {soloEspeciales
+                ? 'Valores referenciales por ítem. El total se confirma según lo que se elija.'
+                : 'Las opciones son alternativas. El valor final se confirma según la opción elegida.'}
             </p>
           </div>
         </div>
