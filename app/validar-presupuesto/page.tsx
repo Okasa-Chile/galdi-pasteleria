@@ -2,9 +2,9 @@
 
 import { Fragment, Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { collection, query, where, getDocs } from 'firebase/firestore';
 import Image from 'next/image';
-import { db } from '@/lib/firebase';
+
+const VALIDAR_URL = 'https://us-central1-galdi-web.cloudfunctions.net/validarPresupuesto';
 
 interface PresupuestoItem {
   descripcion: string;
@@ -39,7 +39,8 @@ interface Presupuesto {
   total: number;
   conOpciones?: boolean;
   opciones?: PresupuestoOpcion[];
-  creadoEn?: { toDate: () => Date };
+  /** Milisegundos desde epoch */
+  creadoEn?: number | null;
 }
 
 const fmtNum = (n: number) => '$' + Math.round(n).toLocaleString('es-CL');
@@ -73,9 +74,9 @@ const fmtFecha = (v?: string) => {
   return `${d}/${m}/${y}`;
 };
 
-const fmtTs = (ts?: { toDate: () => Date }) => {
-  if (!ts?.toDate) return '—';
-  return ts.toDate().toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const fmtTs = (ms?: number | null) => {
+  if (!ms) return '—';
+  return new Date(ms).toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' });
 };
 
 const Spinner = () => (
@@ -101,11 +102,9 @@ function ValidarContent() {
     if (!token) { setEstado('no-encontrado'); return; }
     (async () => {
       try {
-        const snap = await getDocs(
-          query(collection(db, 'galdi_presupuestos'), where('token', '==', token))
-        );
-        if (snap.empty) { setEstado('no-encontrado'); return; }
-        setPres(snap.docs[0].data() as Presupuesto);
+        const res = await fetch(`${VALIDAR_URL}?token=${encodeURIComponent(token)}`);
+        if (!res.ok) { setEstado('no-encontrado'); return; }
+        setPres((await res.json()) as Presupuesto);
         setEstado('encontrado');
       } catch {
         setEstado('no-encontrado');

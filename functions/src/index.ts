@@ -2,6 +2,7 @@ import { onRequest } from 'firebase-functions/v2/https';
 import * as crypto from 'crypto';
 import { calcularCostoDespacho, extraerComuna, type AddressComponent } from './deliveryPricing';
 import { guardarPedidoPendiente, registrarPagoConfirmado, detalleParaCorreo, conTimeout } from './pedidos';
+import { buscarPresupuestoPorToken } from './presupuestos';
 
 const PLACE_ID = 'ChIJf7l5N6LDYpYR6uNj83Fqd9g';
 
@@ -395,6 +396,31 @@ export const calcularCostoDelivery = onRequest(
     } catch (err) {
       console.error('[calcularCostoDelivery] Error inesperado:', err);
       respuestaFallbackInfraestructura(res);
+    }
+  }
+);
+
+// ─── Presupuestos: vista pública por token ────────────────────────────────────
+
+export const validarPresupuesto = onRequest(
+  { region: 'us-central1', cors: ALLOWED_ORIGINS, invoker: 'public' },
+  async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    if (req.method !== 'GET') {
+      res.status(405).json({ error: 'Método no permitido' });
+      return;
+    }
+    try {
+      const { db } = await obtenerDb();
+      const presupuesto = await conTimeout(buscarPresupuestoPorToken(db, req.query.token), 8000);
+      if (!presupuesto) {
+        res.status(404).json({ error: 'Presupuesto no encontrado' });
+        return;
+      }
+      res.json(presupuesto);
+    } catch (err) {
+      console.error('[validarPresupuesto] error:', (err as Error).message);
+      res.status(500).json({ error: 'Error interno' });
     }
   }
 );

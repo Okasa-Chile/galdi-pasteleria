@@ -59,7 +59,7 @@ git add . && git commit -m "mensaje" && git push
 | galdi_productos | Solo autorizados | Catálogo interno con costos/tallas |
 | galdi_ventas | Solo autorizados | Registro de ventas |
 | galdi_compras | Solo autorizados | Registro de compras/insumos |
-| galdi_presupuestos | Escritura: autorizados / Lectura: pública | Vista de presupuesto vía token |
+| galdi_presupuestos | Solo autorizados | El cliente ve su presupuesto por token mediante la Function `validarPresupuesto` |
 | galdi_cache | Solo Admin SDK (Cloud Functions) | Caché diario de reseñas de Google: documento `resenas` (ver sección siguiente) |
 
 ### Caché diario de reseñas y límites de cuota de Google (01-10-2026)

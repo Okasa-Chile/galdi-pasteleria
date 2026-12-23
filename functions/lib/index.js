@@ -1,10 +1,11 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.calcularCostoDelivery = exports.flowConfirmar = exports.flowCrearOrden = exports.placesReviews = void 0;
+exports.validarPresupuesto = exports.calcularCostoDelivery = exports.flowConfirmar = exports.flowCrearOrden = exports.placesReviews = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const crypto = require("crypto");
 const deliveryPricing_1 = require("./deliveryPricing");
 const pedidos_1 = require("./pedidos");
+const presupuestos_1 = require("./presupuestos");
 const PLACE_ID = 'ChIJf7l5N6LDYpYR6uNj83Fqd9g';
 const ALLOWED_ORIGINS = [
     'https://galdi.cl',
@@ -330,6 +331,27 @@ exports.calcularCostoDelivery = (0, https_1.onRequest)({ region: 'us-central1', 
     catch (err) {
         console.error('[calcularCostoDelivery] Error inesperado:', err);
         respuestaFallbackInfraestructura(res);
+    }
+});
+// ─── Presupuestos: vista pública por token ────────────────────────────────────
+exports.validarPresupuesto = (0, https_1.onRequest)({ region: 'us-central1', cors: ALLOWED_ORIGINS, invoker: 'public' }, async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    if (req.method !== 'GET') {
+        res.status(405).json({ error: 'Método no permitido' });
+        return;
+    }
+    try {
+        const { db } = await obtenerDb();
+        const presupuesto = await (0, pedidos_1.conTimeout)((0, presupuestos_1.buscarPresupuestoPorToken)(db, req.query.token), 8000);
+        if (!presupuesto) {
+            res.status(404).json({ error: 'Presupuesto no encontrado' });
+            return;
+        }
+        res.json(presupuesto);
+    }
+    catch (err) {
+        console.error('[validarPresupuesto] error:', err.message);
+        res.status(500).json({ error: 'Error interno' });
     }
 });
 //# sourceMappingURL=index.js.map
