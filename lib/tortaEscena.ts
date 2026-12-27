@@ -464,21 +464,22 @@ export function crearEscena(canvas: HTMLCanvasElement, sinMovimiento = false): E
   const cremas: Record<string, { mat: THREE.Material; bano: THREE.Material; geom: THREE.BufferGeometry }> = {
     'chantilly': { mat: matCrema('#fffaf0'), bano: matCubierta('#fdf6ea'), geom: geomRoseton(2, 8, 0.66) },
     'crema-diplomatica-deco': { mat: matCrema('#f6e6bf'), bano: matCubierta('#f5e5c0'), geom: geomRoseton(1.5, 10, 0.56) },
-    'merengue': { mat: matCrema('#fffdf8'), bano: matCubierta('#fffaf2'), geom: geomCopo(9, 0.9, 1.35, 0.06) },
+    'merengue': { mat: matCrema('#fffdf8'), bano: matCubierta('#fffaf2'), geom: geomCopo(8, 0.8, 1.12, 0.03) },
   };
-  const gCopoTostado = geomCopo(9, 0.9, 1.35, 1);
+  const gCopoTostado = geomCopo(8, 1.1, 1.05, 1);
   const gPerla = geomCopo(8, 1.2, 0.95, 0), gPerlaTostada = geomCopo(8, 1.2, 0.95, 0.9);
   const matMigada = matCubierta('#e0c190');
   const matMoka = matCubierta('#d3a673');
   const matManjar = std({ color: '#8a5028', vertexColors: true, roughness: 0.34, clearcoat: 0.35, clearcoatRoughness: 0.3 });
 
   // Merengue a soplete: el dorado marca las crestas que deja la espátula.
-  const nTost = ruido(1024, 256, 3, 5, 5, 41), nVeta = ruido(1024, 256, 5, 26, 4, 42);
-  const surcos = (i: number, v: number) => paso(0.46, 0.6, nTost[(i + 512 * 90) % nTost.length]) * paso(0.2, 0.95, Math.sin(v * 150 + nTost[i] * 14));
-  const quemado = (i: number, v: number) => paso(0.42, 0.64, nTost[i]) * (0.5 + 0.6 * paso(0.42, 0.7, nVeta[i])) + surcos(i, v) * 0.42;
+  const nTost = ruido(1024, 256, 11, 6, 5, 41), nVeta = ruido(1024, 256, 9, 30, 5, 42);
+  // Surcos de peineta en una franja del costado, con la cresta más tostada
+  const surcos = (i: number, v: number) => paso(0.28, 0.36, v) * paso(0.62, 0.52, v) * paso(0.38, 0.52, nVeta[i]) * paso(0.35, 0.95, Math.sin(v * 120 + nTost[i] * 3));
+  const quemado = (i: number, v: number) => paso(0.36, 0.74, nTost[i]) * (0.22 + 0.95 * paso(0.4, 0.7, nVeta[i])) + surcos(i, v) * 0.6;
   const texTostada = textura(1024, 256, (i, _x, v) => {
     const k = quemado(i, v);
-    return mezcla(mezcla([255, 249, 238], [214, 150, 76], paso(0.05, 0.62, k)), [132, 70, 26], paso(0.7, 1.25, k));
+    return mezcla(mezcla([255, 249, 238], [212, 160, 98], paso(0.04, 0.6, k)), [138, 80, 38], paso(0.6, 1.15, k));
   });
   const relTostada = textura(1024, 256, (i, _x, v) => { const k = (0.45 + 0.2 * surcos(i, v) + (nVeta[i] - 0.5) * 0.6) * 255; return [k, k, k]; }, false);
   const matTostada = std({ map: texTostada, bumpMap: relTostada, bumpScale: 2.6, roughness: 0.62 });
@@ -660,19 +661,19 @@ export function crearEscena(canvas: HTMLCanvasElement, sinMovimiento = false): E
 
     if (vestida) {
       const tipo = soplete ? 'soplete' : espatula ? 'espatula' : idsCrema[0] ?? (idsBano[0] === 'manjar-deco' ? 'manjar' : 'lisa');
-      const m = soplete ? matTostada : espatula ? matGanacheEspatula : hojarasca ? matMigada : idsCrema.length ? cremas[idsCrema[0]].bano : tipo === 'manjar' ? matMoka : cremas.chantilly.bano;
+      const m = soplete ? matTostada : espatula ? matGanacheEspatula : hojarasca && !idsCrema.length ? matMigada : idsCrema.length ? cremas[idsCrema[0]].bano : tipo === 'manjar' ? matMoka : cremas.chantilly.bano;
       plan.push({
-        clave: `cubierta-${hojarasca ? 'migada' : tipo}-${e.base}-${R}`, efecto: 'crece', crear: () => {
+        clave: `cubierta-${tipo}-${e.base}-${R}`, efecto: 'crece', crear: () => {
           const g = new THREE.Group(), o = ondas(44, 6), o2 = ondas(9, 4);
           const relieve = (a: number, y: number) => {
-            if (soplete) return 0.009 * Math.sin(y * 84 + o(a) * 1.6) * paso(0.1, 0.7, Math.sin(y * 6.5 - 0.6 + o2(a) * 1.5)) + 0.018 * o2(a + y * 1.3);
+            if (soplete) return 0.009 * Math.sin(y * 120) * paso(0.28, 0.36, y) * paso(0.62, 0.52, y) + 0.018 * o2(a + y * 1.3);
             if (espatula) { const u = a * 2.3 + y * 1.6, d = u - Math.floor(u); return 0.03 * paso(0, 0.12, d) * (1 - d) + 0.008 * Math.sin(y * 40 + a * 6) * (1 - d); }
             return 0.006 * o2(a + y * 0.8) + 0.0025 * Math.sin(a * 90 + o(a) * 3);
           };
           const cima = (a: number, r: number) => (espatula ? 0.016 * Math.sin(r * 34 + a * 1.0) * paso(0, 0.2, r) + 0.008 * o(a) * r : soplete ? 0.022 * Math.sin(a * 9 + r * 4 + o(a) * 2) * paso(0.05, 0.5, r) : 0.003 * Math.sin(r * 20 + o(a)));
           g.add(malla(barrer(a => {
             const p: Punto[] = [[R - 0.045, 0.0]];
-            const N = soplete ? 60 : 34;
+            const N = soplete ? 150 : 34;
             for (let k = 0; k <= N; k++) { const y = (k / N) * (techo - 0.05); p.push([borde + relieve(a, y), y]); }
             const re = relieve(a, techo - 0.05);
             for (let k = 1; k <= 4; k++) { const t = (k / 4) * (Math.PI / 2); p.push([borde - 0.05 + Math.cos(t) * (0.05 + re), techo - 0.05 + Math.sin(t) * 0.05]); }
@@ -760,8 +761,8 @@ export function crearEscena(canvas: HTMLCanvasElement, sinMovimiento = false): E
       perla: soplete ? gPerlaTostada : gPerla,
     }));
     if (soloManjar) anillos.push({ id: 'manjar', geom: cremas.chantilly.geom, perla: gPerla, mat: matManjar });
-    const s0 = soplete ? 0.12 : 0.2;
-    const rAnillo = borde - s0 * (soplete ? 0.75 : 0.8);
+    const s0 = soplete ? 0.145 : 0.245;
+    const rAnillo = borde - s0 * (soplete ? 0.7 : 0.72);
     const centroLibre = !frutas && !choco && !conBano;
     anillos.forEach((c, k) => plan.push({
       clave: `rosetas-${c.id}-${k}-${anillos.length}-${soplete}-${cima.toFixed(3)}-${R}-${centroLibre}-${hojarasca}`, efecto: 'brota', crear: () => {
@@ -778,6 +779,10 @@ export function crearEscena(canvas: HTMLCanvasElement, sinMovimiento = false): E
         // El merengue blanco cubre toda la tapa; el dorado lleva un copo al centro
         if (centroLibre && idsCrema[0] === 'merengue' && !soplete) for (let r = rAnillo - s0 * 1.6; r > 0.3; r -= s0 * 1.6) ring(r, s0, 1.8);
         g.add(instancias(c.geom, c.mat, ms));
+        if (soplete && centroLibre) {
+          const a = CORTE_CENTRO + Math.PI;
+          ms.push(matriz(Math.sin(a) * 0.36, cima - 0.02, Math.cos(a) * 0.36, 0.33, 0.1, 0.4, 0));
+        }
         if (!hojarasca) {
           const sp = 0.085, n = Math.round(((A1 - A0) * borde) / (sp * 1.62));
           for (let i = 0; i < n; i++) {
@@ -826,17 +831,17 @@ export function crearEscena(canvas: HTMLCanvasElement, sinMovimiento = false): E
         const base = cima + (choco ? 0.05 : 0);
         for (let piso2 = 0; piso2 < 2; piso2++) {
           const Rp = Rf - piso2 * 0.22, y = base + piso2 * 0.13;
-          const n = Math.round((Rp * Rp) / 0.0165);
+          const n = Math.round((Rp * Rp) / 0.0125);
           for (let i = 0; i < n; i++) {
             const d = Rp * Math.sqrt((i + 0.35) / n), a = i * 2.39996 + piso2;
             if (holgura(d, a) < 0.12 + piso2 * 0.06) continue;
             const x = Math.sin(a) * d + (r() - 0.5) * 0.03, z = Math.cos(a) * d + (r() - 0.5) * 0.03, q = r();
-            if (q < 0.24) {
+            if (q < 0.16) {
               // Media frutilla recostada, mostrando la pulpa
               const s = 0.27 + r() * 0.05;
               const m = matriz(x, y + 0.05, z, s, 0, r() * TAU, 0).multiply(new THREE.Matrix4().makeRotationZ(-0.95 - r() * 0.5)).multiply(new THREE.Matrix4().makeTranslation(0, -0.4, 0));
               me.push(m);
-            } else if (q < 0.4) fr.push(matriz(x, y + 0.14, z, 0.25 + r() * 0.05, 1.2 + r() * 0.9, r() * TAU, (r() - 0.5) * 0.5).multiply(new THREE.Matrix4().makeTranslation(0, -0.5, 0)));
+            } else if (q < 0.27) fr.push(matriz(x, y + 0.14, z, 0.25 + r() * 0.05, 1.2 + r() * 0.9, r() * TAU, (r() - 0.5) * 0.5).multiply(new THREE.Matrix4().makeTranslation(0, -0.5, 0)));
             else {
               fb.push(matriz(x, y - 0.01, z, 0.19 + r() * 0.03, (r() - 0.5) * 1.5, r() * TAU, (r() - 0.5) * 1.5));
               cs.push(new THREE.Color().setHSL(0.975 + r() * 0.02, 0.1, 0.72 + r() * 0.28));
