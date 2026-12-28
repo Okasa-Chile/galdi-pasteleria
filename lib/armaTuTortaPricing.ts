@@ -39,10 +39,10 @@ export const DECORACIONES = [
 ];
 
 export const TAMANIOS = [
-  { id: 'S',  nombre: 'S',  desc: '6 a 8 porciones',   detalle: 'Celebraciones íntimas.',  precio: 22000 },
-  { id: 'M',  nombre: 'M',  desc: '10 a 12 porciones', detalle: 'Reuniones familiares.',   precio: 30000 },
-  { id: 'L',  nombre: 'L',  desc: '16 a 20 porciones', detalle: 'Eventos medianos.',       precio: 42000 },
-  { id: 'XL', nombre: 'XL', desc: '25 a 30 porciones', detalle: 'Grandes celebraciones.',  precio: 55000 },
+  { id: 'S',  nombre: 'S',  desc: '8 a 10 porciones',  detalle: 'Celebraciones íntimas.',  precio: 22000 },
+  { id: 'M',  nombre: 'M',  desc: '14 a 16 porciones', detalle: 'Reuniones familiares.',   precio: 30000 },
+  { id: 'L',  nombre: 'L',  desc: '20 a 22 porciones', detalle: 'Eventos medianos.',       precio: 42000 },
+  { id: 'XL', nombre: 'XL', desc: '25 porciones',      detalle: 'Grandes celebraciones.',  precio: 55000 },
 ];
 
 // Recargo sin azúcar añadida por composición (talla × base / relleno / deco).

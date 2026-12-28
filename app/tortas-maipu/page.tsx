@@ -21,7 +21,7 @@ const faqs = [
   },
   {
     q: '¿Qué tamaños de torta tienen disponibles?',
-    a: 'Desde tamaño S (6 a 8 porciones) hasta XL (25 a 30 porciones), ideal para reuniones íntimas o grandes celebraciones.',
+    a: 'Desde tamaño S (8 a 10 porciones) hasta XL (25 porciones), ideal para reuniones íntimas o grandes celebraciones.',
   },
   {
     q: '¿Hacen delivery de tortas en Maipú?',
