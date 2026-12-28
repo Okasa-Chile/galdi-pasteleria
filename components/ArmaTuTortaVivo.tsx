@@ -109,7 +109,7 @@ export default function ArmaTuTortaVivo() {
     ['Relleno', rellenosSel.map(r => r.nombre).join(', ') || 'Por elegir'],
     ['Decoración', decoSel.map(d => d.nombre).join(', ') || 'Por elegir'],
     ['Azúcar', sinAzucar ? 'Sin azúcar añadida' : 'Con azúcar'],
-    ['Texto', textoLimpio ? `“${textoLimpio}”` : 'Sin texto'],
+    ['Colgante', textoLimpio ? `“${textoLimpio}”, se cotiza aparte` : 'Sin colgante'],
     ['Fecha', fecha ? fechaLarga(fecha) : 'Por coordinar'],
     ['Alergias', alergiasLimpio || 'No indicadas'],
   ];
@@ -121,10 +121,10 @@ export default function ArmaTuTortaVivo() {
     `🍯 Relleno: ${rellenosSel.map(r => r.nombre).join(', ')}\n` +
     `✨ Decoración: ${decoSel.map(d => d.nombre).join(', ')}\n` +
     `📏 Tamaño: ${tamanioSel.nombre} (${tamanioSel.desc})\n` +
-    (textoLimpio ? `💬 Texto: ${textoLimpio}\n` : '') +
+    (textoLimpio ? `💬 Colgante con texto: ${textoLimpio} (cotizar aparte)\n` : '') +
     (fecha ? `📅 Fecha: ${fechaLarga(fecha)}\n` : '') +
     (alergiasLimpio ? `⚠️ Alergias: ${alergiasLimpio}\n` : '') +
-    `\n💰 Valor referencial: ${fmtPrecio(precio)}\n\n` +
+    `\n💰 Valor referencial: ${fmtPrecio(precio)}${textoLimpio ? ' + colgante' : ''}\n\n` +
     `¿Me confirman disponibilidad${fecha ? '' : ' y fecha de entrega'}?`,
   );
   const enlace = `https://wa.me/56990991011?text=${mensaje}`;
@@ -216,7 +216,7 @@ export default function ArmaTuTortaVivo() {
             <legend>Los detalles</legend>
             <label htmlFor="tv-texto">Texto para la torta <small>{texto.length}/{MAX_TEXTO}</small></label>
             <input id="tv-texto" type="text" maxLength={MAX_TEXTO} value={texto} onChange={e => setTexto(e.target.value)} placeholder="Feliz día mamá" autoComplete="off" />
-            {textoLimpio && <p className="tv-nota">Te confirmamos el colgante y su valor por WhatsApp.</p>}
+            <p className="tv-nota">Va en un colgante sobre la torta, que se cotiza aparte.</p>
 
             <label htmlFor="tv-fecha">¿Para cuándo la necesitas?</label>
             <input id="tv-fecha" type="date" min={minima || undefined} value={fecha} onChange={e => setFecha(e.target.value)} />
@@ -237,7 +237,7 @@ export default function ArmaTuTortaVivo() {
           <p className="tv-precio"><span>Valor referencial</span><b aria-live="polite">{fmtPrecio(precio)}</b></p>
           {recargo > 0 && <p className="tv-nota">Incluye {fmtPrecio(recargo)} por la versión sin azúcar añadida.</p>}
           {boton}
-          <p className="tv-nota">Te confirmamos disponibilidad y valor final por WhatsApp. El despacho se cobra aparte.</p>
+          <p className="tv-nota">Te confirmamos disponibilidad y valor final por WhatsApp. {textoLimpio ? 'El colgante se cotiza aparte y el despacho se cobra aparte.' : 'El despacho se cobra aparte.'}</p>
         </aside>
       </div>
 
