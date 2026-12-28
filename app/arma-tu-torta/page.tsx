@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 export default function ArmaTuTortaPage() {
   return (
     <>
-      <main style={{ background: '#fdf6ee', minHeight: '100vh' }}>
+      <main style={{ background: '#f8ecdc', minHeight: '100vh' }}>
         <ArmaTuTorta />
       </main>
       <Footer />

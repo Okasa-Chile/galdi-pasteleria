@@ -18,6 +18,8 @@ export interface EstadoTorta {
 
 export interface EscenaTorta {
   actualizar(estado: EstadoTorta): void;
+  /** Compila los materiales sin bloquear la página y dibuja recién entonces. */
+  preparar(): Promise<void>;
   girar(radianes: number): void;
   destruir(): void;
 }
@@ -365,6 +367,7 @@ function geomTrozo() {
 
 export function crearEscena(canvas: HTMLCanvasElement, sinMovimiento = false): EscenaTorta {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.debug.checkShaderErrors = process.env.NODE_ENV !== 'production';
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -1036,8 +1039,9 @@ export function crearEscena(canvas: HTMLCanvasElement, sinMovimiento = false): E
     }
   }
 
+  let preparada = false, destruida = false;
   function seguir() {
-    if (!pendiente) pendiente = requestAnimationFrame(cuadro);
+    if (preparada && !pendiente) pendiente = requestAnimationFrame(cuadro);
   }
 
   function pedir() {
@@ -1068,8 +1072,26 @@ export function crearEscena(canvas: HTMLCanvasElement, sinMovimiento = false): E
 
   return {
     actualizar,
+    async preparar() {
+      const compilar = async () => {
+        // Un juego de programas para la pantalla y otro para la suma de muestras
+        const lista = renderer.compileAsync(escena, camara);
+        if (!puedeSumar) return lista;
+        renderer.setRenderTarget(rtUna);
+        const suma = renderer.compileAsync(escena, camara);
+        renderer.setRenderTarget(null);
+        await Promise.all([lista, suma]);
+      };
+      await compilar();
+      if (destruida) return;
+      // La torta inicial aparece armada, igual que la imagen que reemplaza
+      piezas.forEach(p => { p.t0 = -1e6; });
+      preparada = true;
+      pedir();
+    },
     girar(rad) { anguloMeta += rad; pedir(); },
     destruir() {
+      destruida = true;
       cancelAnimationFrame(pendiente);
       ro.disconnect();
       canvas.removeEventListener('pointerdown', abajo);
