@@ -3,8 +3,8 @@
 // Todo es geometría y texturas generadas en el navegador, sin modelos externos.
 //
 // El armado sigue las tortas reales de Galdi (public/images/eventos/cumpleanos*):
-// hojarasca con hojuelas por el costado, panqueque con merengue dorado a soplete,
-// rosetones grandes en el borde, frutas y chocolate amontonados al centro, blonda.
+// hojarasca con hojuelas por el costado, merengue a soplete en
+// bizcocho y panqueque (como la Tres Leches), rosetones grandes en el borde, frutas y chocolate amontonados al centro, blonda.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -653,7 +653,7 @@ export function crearEscena(canvas: HTMLCanvasElement, sinMovimiento = false): E
     const idsBano = e.decoraciones.filter(d => banos[d]);
     const frutas = e.decoraciones.includes('frutas-frescas'), choco = e.decoraciones.includes('trozos-chocolate');
     const hojarasca = e.base === 'hojarasca';
-    const soplete = idsCrema[0] === 'merengue' && e.base === 'panqueque';
+    const soplete = idsCrema[0] === 'merengue' && !hojarasca;
     const espatula = !idsCrema.length && idsBano[0] === 'ganache' && !hojarasca;
     const chocoCostado = choco && !idsCrema.length && !idsBano.length && !hojarasca;
     const vestida = e.decoraciones.length > 0;
@@ -778,11 +778,11 @@ export function crearEscena(canvas: HTMLCanvasElement, sinMovimiento = false): E
         ring(rAnillo, s0, soplete ? 1.72 : 1.78);
         // El merengue blanco cubre toda la tapa; el dorado lleva un copo al centro
         if (centroLibre && idsCrema[0] === 'merengue' && !soplete) for (let r = rAnillo - s0 * 1.6; r > 0.3; r -= s0 * 1.6) ring(r, s0, 1.8);
-        g.add(instancias(c.geom, c.mat, ms));
-        if (soplete && centroLibre) {
+        if (soplete && centroLibre && k === 0) {
           const a = CORTE_CENTRO + Math.PI;
           ms.push(matriz(Math.sin(a) * 0.36, cima - 0.02, Math.cos(a) * 0.36, 0.33, 0.1, 0.4, 0));
         }
+        g.add(instancias(c.geom, c.mat, ms));
         if (!hojarasca) {
           const sp = 0.085, n = Math.round(((A1 - A0) * borde) / (sp * 1.62));
           for (let i = 0; i < n; i++) {
