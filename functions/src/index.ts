@@ -1,8 +1,10 @@
 import { onRequest } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as crypto from 'crypto';
 import { calcularCostoDespacho, extraerComuna, type AddressComponent } from './deliveryPricing';
 import { guardarPedidoPendiente, registrarPagoConfirmado, detalleParaCorreo, conTimeout } from './pedidos';
 import { buscarPresupuestoPorToken } from './presupuestos';
+import { procesarCola, type BaseDatos } from './instagram';
 
 const PLACE_ID = 'ChIJf7l5N6LDYpYR6uNj83Fqd9g';
 
@@ -422,5 +424,55 @@ export const validarPresupuesto = onRequest(
       console.error('[validarPresupuesto] error:', (err as Error).message);
       res.status(500).json({ error: 'Error interno' });
     }
+  }
+);
+
+// ─── Instagram: publicación programada ────────────────────────────────────────
+
+export const publicarInstagram = onSchedule(
+  {
+    region: 'us-central1',
+    schedule: 'every 30 minutes',
+    timeZone: 'America/Santiago',
+    timeoutSeconds: 540,
+    maxInstances: 1,
+    retryCount: 0,
+    secrets: ['META_INSTAGRAM_TOKEN', 'ZOHO_USER', 'ZOHO_PASS'],
+  },
+  async () => {
+    const token = process.env.META_INSTAGRAM_TOKEN?.trim();
+    if (!token) {
+      console.error('[publicarInstagram] META_INSTAGRAM_TOKEN no configurado');
+      return;
+    }
+    const { db } = await obtenerDb();
+    const resultado = await procesarCola({
+      db: db as unknown as BaseDatos,
+      token,
+      ahora: () => Date.now(),
+      pedir: fetch,
+      esperar: ms => new Promise(listo => setTimeout(listo, ms)),
+      avisar: async (asunto, texto) => {
+        console.error(`[publicarInstagram] ${asunto}: ${texto}`);
+        try {
+          const nodemailer = await import('nodemailer');
+          const transporter = nodemailer.createTransport({
+            host: 'smtp.zoho.com',
+            port: 465,
+            secure: true,
+            auth: { user: process.env.ZOHO_USER, pass: process.env.ZOHO_PASS },
+          });
+          await transporter.sendMail({
+            from: '"Galdi Pastelería" <ventas@galdi.cl>',
+            to: 'claudioferrarila@gmail.com',
+            subject: asunto,
+            text: texto,
+          });
+        } catch (mailErr) {
+          console.error('[publicarInstagram] no se pudo enviar el aviso:', (mailErr as Error).message);
+        }
+      },
+    });
+    console.log('[publicarInstagram] resultado:', JSON.stringify(resultado));
   }
 );
