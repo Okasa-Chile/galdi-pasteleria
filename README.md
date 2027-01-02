@@ -52,6 +52,13 @@ firebase deploy --only hosting
 git add . && git commit -m "mensaje" && git push
 ```
 
+### Instagram programado (`publicarInstagram`)
+
+- Function programada cada 30 minutos (`functions/src/instagram.ts`). Lee `cola.json` y las imágenes JPEG de la rama `instagram-cola` de este repositorio y publica en @galdi_banqueteria con la API de Meta.
+- `modo` en `cola.json`: `prueba` (Meta procesa las imágenes, no publica nada), `activo` o `pausa`.
+- El estado queda en `galdi_instagram/{id}` (solo Admin SDK). Si falla al publicar no reintenta, para no duplicar, y avisa por correo.
+- Secreto: `META_INSTAGRAM_TOKEN`. Pruebas: `node --experimental-strip-types --no-warnings --test scripts/probar-instagram.mjs`.
+
 ### Colecciones Firestore
 
 | Colección | Acceso | Uso |

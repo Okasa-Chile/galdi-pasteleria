@@ -1,11 +1,13 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.validarPresupuesto = exports.calcularCostoDelivery = exports.flowConfirmar = exports.flowCrearOrden = exports.placesReviews = void 0;
+exports.publicarInstagram = exports.validarPresupuesto = exports.calcularCostoDelivery = exports.flowConfirmar = exports.flowCrearOrden = exports.placesReviews = void 0;
 const https_1 = require("firebase-functions/v2/https");
+const scheduler_1 = require("firebase-functions/v2/scheduler");
 const crypto = require("crypto");
 const deliveryPricing_1 = require("./deliveryPricing");
 const pedidos_1 = require("./pedidos");
 const presupuestos_1 = require("./presupuestos");
+const instagram_1 = require("./instagram");
 const PLACE_ID = 'ChIJf7l5N6LDYpYR6uNj83Fqd9g';
 const ALLOWED_ORIGINS = [
     'https://galdi.cl',
@@ -353,5 +355,52 @@ exports.validarPresupuesto = (0, https_1.onRequest)({ region: 'us-central1', cor
         console.error('[validarPresupuesto] error:', err.message);
         res.status(500).json({ error: 'Error interno' });
     }
+});
+// ─── Instagram: publicación programada ────────────────────────────────────────
+exports.publicarInstagram = (0, scheduler_1.onSchedule)({
+    region: 'us-central1',
+    schedule: 'every 30 minutes',
+    timeZone: 'America/Santiago',
+    timeoutSeconds: 540,
+    maxInstances: 1,
+    retryCount: 0,
+    secrets: ['META_INSTAGRAM_TOKEN', 'ZOHO_USER', 'ZOHO_PASS'],
+}, async () => {
+    var _a;
+    const token = (_a = process.env.META_INSTAGRAM_TOKEN) === null || _a === void 0 ? void 0 : _a.trim();
+    if (!token) {
+        console.error('[publicarInstagram] META_INSTAGRAM_TOKEN no configurado');
+        return;
+    }
+    const { db } = await obtenerDb();
+    const resultado = await (0, instagram_1.procesarCola)({
+        db: db,
+        token,
+        ahora: () => Date.now(),
+        pedir: fetch,
+        esperar: ms => new Promise(listo => setTimeout(listo, ms)),
+        avisar: async (asunto, texto) => {
+            console.error(`[publicarInstagram] ${asunto}: ${texto}`);
+            try {
+                const nodemailer = await Promise.resolve().then(() => require('nodemailer'));
+                const transporter = nodemailer.createTransport({
+                    host: 'smtp.zoho.com',
+                    port: 465,
+                    secure: true,
+                    auth: { user: process.env.ZOHO_USER, pass: process.env.ZOHO_PASS },
+                });
+                await transporter.sendMail({
+                    from: '"Galdi Pastelería" <ventas@galdi.cl>',
+                    to: 'claudioferrarila@gmail.com',
+                    subject: asunto,
+                    text: texto,
+                });
+            }
+            catch (mailErr) {
+                console.error('[publicarInstagram] no se pudo enviar el aviso:', mailErr.message);
+            }
+        },
+    });
+    console.log('[publicarInstagram] resultado:', JSON.stringify(resultado));
 });
 //# sourceMappingURL=index.js.map
